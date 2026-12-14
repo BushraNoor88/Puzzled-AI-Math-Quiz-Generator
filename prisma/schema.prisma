@@ -1,0 +1,72 @@
+// Prisma schema for the AI Math Puzzle Quiz Generator.
+// Local dev can point DATABASE_URL at SQLite; production should use
+// Postgres (Supabase/Neon/Railway all work unchanged).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  name              String?
+  institution       String?
+  preferredDifficulty String @default("Medium")
+  defaultPdfTemplate String  @default("Modern Academic")
+  theme             String   @default("Modern")
+  role              Role     @default(USER)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  quizzes           Quiz[]
+  generations       GenerationLog[]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Quiz {
+  id                 String   @id @default(cuid())
+  quizTitle          String
+  instructions        String
+  difficulty         String
+  settings           Json
+  questions          Json
+  totalMarks         Int
+  estimatedTotalTime String
+  seed               String
+  pdfTemplate        String   @default("Modern Academic")
+  institutionName    String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  owner              User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId            String
+
+  @@index([ownerId])
+  @@index([createdAt])
+}
+
+model GenerationLog {
+  id           String   @id @default(cuid())
+  provider     String
+  model        String?
+  promptTokens Int?
+  outputTokens Int?
+  stagesRun    Int      @default(1)
+  succeeded    Boolean  @default(true)
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId       String?
+
+  @@index([createdAt])
+}
