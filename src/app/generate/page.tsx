@@ -10,14 +10,13 @@ import { QuizPreview } from "@/components/quiz/quiz-preview";
 import { QuizSkeleton } from "@/components/quiz/quiz-skeleton";
 import { Button } from "@/components/ui/button";
 import { useQuizStore } from "@/store/quiz-store";
-import { useAuth } from "@/lib/auth/auth-context";
+import { API_URL, getAuthToken } from "@/lib/api-client";
 import { GenerateQuizResponse, PuzzleCategory } from "@/types/quiz";
 import { sanitizeQuiz } from "@/lib/sanitize-math-text";
 
 function GeneratePageInner() {
   const { settings, setSettings, currentQuiz, setCurrentQuiz, isGenerating, setIsGenerating, generationError, setGenerationError } =
     useQuizStore();
-  const { user } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const searchParams = useSearchParams();
 
@@ -33,11 +32,19 @@ function GeneratePageInner() {
     setCurrentQuiz(null);
 
     try {
-      const res = await fetch("/api/quiz/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ settings, ownerId: user?.id ?? "anonymous" }),
-      });
+      // Signed-in users send their Clerk token (so the backend can log their usage);
+      // guests send none. The owner is never sent by the client: the backend derives it.
+      const token = await getAuthToken();
+      let res: Response;
+      try {
+        res = await fetch(`${API_URL}/api/v1/generations`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ settings }),
+        });
+      } catch {
+        throw new Error("Cannot reach the server. Please check that the backend is running.");
+      }
 
       const data = await res.json();
 

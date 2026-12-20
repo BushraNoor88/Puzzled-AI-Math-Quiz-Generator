@@ -1,14 +1,12 @@
 import { QuizRepository } from "./types";
-import { LocalStorageQuizRepository } from "./local-storage-adapter";
+import { ApiQuizRepository } from "./api-adapter";
 
 /**
- * Client components import this. It currently always returns the
- * localStorage adapter so the Dashboard works with zero backend. Once auth +
- * Postgres are wired up, point this at API calls to `/api/quiz/*` (which
- * already use `PrismaQuizRepository` server-side) instead.
+ * Client components import this. Signed-in users get the FastAPI/PostgreSQL
+ * repository; guests transparently fall back to localStorage (see api-adapter.ts).
  */
 export function getQuizRepository(): QuizRepository {
-  return new LocalStorageQuizRepository();
+  return new ApiQuizRepository();
 }
 
 export type { QuizRepository } from "./types";
