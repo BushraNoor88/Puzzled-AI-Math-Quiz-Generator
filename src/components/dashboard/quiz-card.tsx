@@ -1,6 +1,7 @@
 "use client";
 
-import { Copy, Trash2, Pencil } from "lucide-react";
+import Link from "next/link";
+import { Copy, Trash2, Pencil, Share2, BarChart3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,11 +14,13 @@ export function QuizCard({
   onDuplicate,
   onDelete,
   onEdit,
+  onShare,
 }: {
   quiz: Quiz;
   onDuplicate: () => void;
   onDelete: () => void;
   onEdit: () => void;
+  onShare: () => void;
 }) {
   return (
     <Card className="flex flex-col">
@@ -42,6 +45,14 @@ export function QuizCard({
           </Button>
           <Button variant="outline" size="sm" onClick={onDuplicate}>
             <Copy className="h-3.5 w-3.5" /> Duplicate
+          </Button>
+          <Button variant="outline" size="sm" onClick={onShare}>
+            <Share2 className="h-3.5 w-3.5" /> Share
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/results/${quiz.id}`}>
+              <BarChart3 className="h-3.5 w-3.5" /> Results
+            </Link>
           </Button>
           <Button variant="ghost" size="sm" onClick={onDelete} className="text-red hover:bg-red-soft">
             <Trash2 className="h-3.5 w-3.5" /> Delete

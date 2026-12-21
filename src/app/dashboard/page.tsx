@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { QuizCard } from "@/components/dashboard/quiz-card";
+import { ShareDialog } from "@/components/dashboard/share-dialog";
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
 import { StatsGrid } from "@/components/dashboard/stats-grid";
 import { ActivityTimeline } from "@/components/dashboard/activity-timeline";
@@ -35,6 +36,7 @@ export default function DashboardPage() {
   const [query, setQuery] = useState("");
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | "All">("All");
   const [loading, setLoading] = useState(true);
+  const [shareQuiz, setShareQuiz] = useState<Quiz | null>(null);
 
   const repo = useMemo(() => getQuizRepository(), []);
   const ownerId = user?.id ?? "anonymous";
@@ -68,6 +70,14 @@ export default function DashboardPage() {
     await repo.remove(id);
     await refresh();
     toast({ title: "Deleted", description: "The quiz was removed." });
+  }
+
+  function handleShare(quiz: Quiz) {
+    if (!user) {
+      toast({ title: "Sign in to share", description: "Quizzes are shared from your account. Please log in first.", variant: "destructive" });
+      return;
+    }
+    setShareQuiz(quiz);
   }
 
   function handleEdit(quiz: Quiz) {
@@ -149,6 +159,7 @@ export default function DashboardPage() {
                   onDuplicate={() => handleDuplicate(q.id)}
                   onDelete={() => handleDelete(q.id)}
                   onEdit={() => handleEdit(q)}
+                  onShare={() => handleShare(q)}
                 />
               ))}
             </div>
@@ -156,6 +167,7 @@ export default function DashboardPage() {
         </div>
       </main>
       <Footer />
+      <ShareDialog quiz={shareQuiz} onClose={() => setShareQuiz(null)} />
     </div>
   );
 }

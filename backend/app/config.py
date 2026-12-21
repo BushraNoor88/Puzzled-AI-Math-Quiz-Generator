@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     generate_rate_limit: int = 15
     generate_rate_window_seconds: int = 60
+    attempt_rate_limit: int = 30
+    attempt_rate_window_seconds: int = 60
 
     @property
     def is_production(self) -> bool:

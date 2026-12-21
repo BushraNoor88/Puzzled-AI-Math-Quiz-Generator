@@ -10,7 +10,7 @@ from app import logger
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.errors import register_error_handlers
-from app.routers import generations, quizzes, users
+from app.routers import attempts, generations, quizzes, shared, users
 
 settings = get_settings()
 
@@ -42,6 +42,8 @@ register_error_handlers(app)
 app.include_router(generations.router)
 app.include_router(quizzes.router)
 app.include_router(users.router)
+app.include_router(shared.router)
+app.include_router(attempts.router)
 
 
 @app.get("/api/v1/health", tags=["health"])

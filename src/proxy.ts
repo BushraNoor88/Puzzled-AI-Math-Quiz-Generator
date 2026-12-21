@@ -4,7 +4,8 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // against localStorage for anonymous users — see src/lib/db/index.ts) so
 // people can try the product before creating an account. Only routes that
 // need a real identity are gated here.
-const isProtectedRoute = createRouteMatcher(["/profile(.*)", "/admin(.*)"]);
+// /take/<code> (the student quiz page) is public on purpose: students need no account.
+const isProtectedRoute = createRouteMatcher(["/profile(.*)", "/admin(.*)", "/results(.*)", "/my-results(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {

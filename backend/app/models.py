@@ -3,7 +3,7 @@
 users 1 --- * quizzes
 users 1 --- * generation_logs  (user is optional: guests can generate too)
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, func
@@ -40,6 +40,7 @@ class User(Base):
     # The ORM performs the cascade itself (works on every database); the FK also has ON DELETE CASCADE / SET NULL.
     quizzes: Mapped[list["Quiz"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
     generations: Mapped[list["GenerationLog"]] = relationship(back_populates="user")
+    attempts: Mapped[list["Attempt"]] = relationship(back_populates="student")
 
 
 class Quiz(Base):
@@ -65,6 +66,8 @@ class Quiz(Base):
     )
 
     owner: Mapped[User] = relationship(back_populates="quizzes")
+    share: Mapped["QuizShare | None"] = relationship(back_populates="quiz", cascade="all, delete-orphan", uselist=False)
+    attempts: Mapped[list["Attempt"]] = relationship(back_populates="quiz", cascade="all, delete-orphan")
 
 
 class GenerationLog(Base):
@@ -84,3 +87,46 @@ class GenerationLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 
     user: Mapped[User | None] = relationship(back_populates="generations")
+
+
+class QuizShare(Base):
+    """A public share link for one quiz. Kept in its own table so sharing can be switched on/off without touching the quiz."""
+
+    __tablename__ = "quiz_shares"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    quiz_id: Mapped[str] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), unique=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    quiz: Mapped[Quiz] = relationship(back_populates="share")
+
+
+class Attempt(Base):
+    """One student's submission of a shared quiz, together with the graded result."""
+
+    __tablename__ = "attempts"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    quiz_id: Mapped[str] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True)
+    quiz_title: Mapped[str] = mapped_column(String(200))
+    student_name: Mapped[str] = mapped_column(String(80))
+    student_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    answers: Mapped[list] = mapped_column(JsonType)
+    results: Mapped[list] = mapped_column(JsonType)
+    score: Mapped[float] = mapped_column(Float)
+    total_marks: Mapped[float] = mapped_column(Float)
+    percentage: Mapped[float] = mapped_column(Float)
+    grade: Mapped[str] = mapped_column(String(3))
+    correct_count: Mapped[int] = mapped_column(Integer)
+    question_count: Mapped[int] = mapped_column(Integer)
+    time_taken_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True
+    )
+
+    quiz: Mapped[Quiz] = relationship(back_populates="attempts")
+    student: Mapped[User | None] = relationship(back_populates="attempts")

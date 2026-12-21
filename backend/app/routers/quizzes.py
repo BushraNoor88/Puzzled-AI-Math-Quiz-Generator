@@ -1,4 +1,5 @@
 """Quizzes router: full CRUD for the signed-in user's saved quizzes."""
+import secrets
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -8,8 +9,18 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.database import get_db
 from app.errors import ApiError
-from app.models import Quiz, User
-from app.schemas import QuizBody, QuizCreate, QuizEnvelope, QuizListEnvelope, QuizOut
+from app.models import Attempt, Quiz, QuizShare, User
+from app.routers.shared import to_attempt_detail
+from app.schemas import (
+    AttemptEnvelope,
+    AttemptListEnvelope,
+    QuizBody,
+    QuizCreate,
+    QuizEnvelope,
+    QuizListEnvelope,
+    QuizOut,
+    ShareEnvelope,
+)
 
 router = APIRouter(prefix="/api/v1/quizzes", tags=["quizzes"])
 
@@ -139,3 +150,75 @@ def duplicate_quiz(quiz_id: str, db: Session = Depends(get_db), user: User = Dep
     db.commit()
     db.refresh(copy)
     return {"quiz": to_out(copy, user.clerk_id)}
+
+
+# ====================================================================== sharing (teacher)
+def _share_out(share: QuizShare | None) -> dict:
+    return {"share": {"shareCode": share.code, "active": share.is_active} if share else None}
+
+
+@router.get("/{quiz_id}/share", response_model=ShareEnvelope, response_model_exclude_none=True)
+def get_share(quiz_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Is this quiz shared? Returns { share: null } if a link was never created."""
+    return _share_out(_owned_quiz(db, quiz_id, user).share)
+
+
+@router.post("/{quiz_id}/share", response_model=ShareEnvelope)
+def enable_share(quiz_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Create the public link (or re-activate the old one, so a link you already sent keeps working)."""
+    quiz = _owned_quiz(db, quiz_id, user)
+    share = quiz.share
+    if share is None:
+        share = QuizShare(quiz_id=quiz.id, code=secrets.token_urlsafe(8))
+        db.add(share)
+    share.is_active = True
+    db.commit()
+    db.refresh(share)
+    return _share_out(share)
+
+
+@router.delete("/{quiz_id}/share", status_code=204)
+def disable_share(quiz_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Stop sharing: the link stops working immediately. Past results are kept."""
+    share = _owned_quiz(db, quiz_id, user).share
+    if share is not None:
+        share.is_active = False
+        db.commit()
+    return Response(status_code=204)
+
+
+# ====================================================================== results (teacher)
+@router.get("/{quiz_id}/attempts", response_model=AttemptListEnvelope, response_model_exclude_none=True)
+def list_attempts(quiz_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """All student submissions for one of my quizzes, newest first, with class statistics."""
+    quiz = _owned_quiz(db, quiz_id, user)
+    rows = db.scalars(select(Attempt).where(Attempt.quiz_id == quiz.id).order_by(Attempt.submitted_at.desc())).all()
+    pcts = [a.percentage for a in rows]
+    stats = {
+        "count": len(rows),
+        "averagePercentage": round(sum(pcts) / len(pcts), 1) if pcts else 0.0,
+        "highestPercentage": max(pcts, default=0.0),
+        "lowestPercentage": min(pcts, default=0.0),
+        "passRate": round(sum(1 for p in pcts if p >= 50) / len(pcts) * 100, 1) if pcts else 0.0,
+    }
+    return {"attempts": [to_attempt_detail(a) for a in rows], "stats": stats}
+
+
+def _owned_attempt(db: Session, quiz_id: str, attempt_id: str, user: User) -> Attempt:
+    quiz = _owned_quiz(db, quiz_id, user)
+    attempt = db.scalar(select(Attempt).where(Attempt.id == attempt_id, Attempt.quiz_id == quiz.id))
+    if attempt is None:
+        raise ApiError(404, "Attempt not found.")
+    return attempt
+
+
+@router.get("/{quiz_id}/attempts/{attempt_id}", response_model=AttemptEnvelope, response_model_exclude_none=True)
+def get_attempt(quiz_id: str, attempt_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return {"attempt": to_attempt_detail(_owned_attempt(db, quiz_id, attempt_id, user))}
+
+
+@router.delete("/{quiz_id}/attempts/{attempt_id}", status_code=204)
+def delete_attempt(quiz_id: str, attempt_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    db.delete(_owned_attempt(db, quiz_id, attempt_id, user))
+    db.commit()
+    return Response(status_code=204)

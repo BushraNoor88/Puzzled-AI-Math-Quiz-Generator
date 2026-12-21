@@ -53,3 +53,11 @@ def generate_rate_limit(request: Request) -> None:
             "Too many requests. Please wait a moment before generating another quiz.",
             headers={"Retry-After": str(retry_after)},
         )
+
+
+def attempt_rate_limit(request: Request) -> None:
+    """Limits quiz submissions per IP (students are anonymous, so the IP is the key)."""
+    s = get_settings()
+    allowed, retry_after = limiter.check(f"attempt:{client_key(request)}", s.attempt_rate_limit, s.attempt_rate_window_seconds)
+    if not allowed:
+        raise ApiError(429, "Too many submissions. Please wait a moment and try again.", headers={"Retry-After": str(retry_after)})

@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 const links = [
   { href: "/generate", label: "Generate" },
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/my-results", label: "My results" },
 ];
 
 export function Navbar() {

@@ -167,3 +167,104 @@ class UserUpdate(CamelModel):
     preferred_difficulty: Optional[Difficulty] = None
     default_pdf_template: Optional[PdfTemplate] = None
     theme: Optional[QuizTheme] = None
+
+
+# ---------------------------------------------------------------- sharing + student attempts
+class ShareOut(CamelModel):
+    share_code: str
+    active: bool
+
+
+class ShareEnvelope(CamelModel):
+    share: Optional[ShareOut] = None
+
+
+class StudentQuestion(CamelModel):
+    """A question as a STUDENT sees it: no answer and no solution."""
+
+    id: str
+    question: str
+    options: list[str] = Field(default_factory=list)
+    hint: str = ""
+    marks: float
+    difficulty: Difficulty
+    estimated_time: str = ""
+    section: Section
+    visual: Optional[Visual] = None
+
+
+class SharedQuizOut(CamelModel):
+    quiz_title: str
+    instructions: str
+    difficulty: Difficulty
+    total_marks: float
+    estimated_total_time: str
+    time_limit_minutes: Optional[int] = None
+    questions: list[StudentQuestion]
+
+
+class SharedQuizEnvelope(CamelModel):
+    quiz: SharedQuizOut
+
+
+class AnswerIn(CamelModel):
+    question_id: str = Field(min_length=1, max_length=64)
+    answer: str = Field(default="", max_length=500)
+
+
+class AttemptCreate(CamelModel):
+    student_name: str = Field(min_length=1, max_length=80)
+    answers: list[AnswerIn] = Field(max_length=100)
+    time_taken_seconds: Optional[int] = Field(default=None, ge=0, le=86400)
+
+
+class QuestionResult(CamelModel):
+    question_id: str
+    question: str
+    student_answer: str
+    correct_answer: str
+    solution: str
+    answered: bool
+    correct: bool
+    marks: float
+    marks_awarded: float
+
+
+class AttemptSummary(CamelModel):
+    id: str
+    quiz_id: str
+    quiz_title: str
+    student_name: str
+    score: float
+    total_marks: float
+    percentage: float
+    grade: str
+    correct_count: int
+    question_count: int
+    time_taken_seconds: Optional[int] = None
+    submitted_at: datetime
+
+
+class AttemptDetail(AttemptSummary):
+    results: list[QuestionResult]
+
+
+class AttemptEnvelope(CamelModel):
+    attempt: AttemptDetail
+
+
+class AttemptStats(CamelModel):
+    count: int
+    average_percentage: float
+    highest_percentage: float
+    lowest_percentage: float
+    pass_rate: float  # % of attempts scoring >= 50
+
+
+class AttemptListEnvelope(CamelModel):
+    attempts: list[AttemptSummary]
+    stats: AttemptStats
+
+
+class MyAttemptsEnvelope(CamelModel):
+    attempts: list[AttemptSummary]
